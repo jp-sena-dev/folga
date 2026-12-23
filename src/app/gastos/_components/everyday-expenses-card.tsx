@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/button";
 import { Card } from "@/components/card";
 import { CategoryIcon } from "@/components/category-icon";
+import { EmptyState } from "@/components/empty-state";
 import { ExpenseSheet } from "@/components/expense-sheet";
 import { PlusIcon } from "@/components/icons";
 import { MoneyRow } from "@/components/money-row";
@@ -63,9 +64,11 @@ export function EverydayExpensesCard({
         </span>
       </div>
       {days.length === 0 && (
-        <p className="mt-1 text-muted">
-          Nenhum gasto neste mês. Lance um por um ou importe o extrato do banco.
-        </p>
+        <EmptyState
+          isCompact
+          title={`Nenhum gasto em ${formatMonthName(month)}`}
+          description="Lance um por um ou importe o extrato do banco."
+        />
       )}
       {days
         .slice(0, showsAllDays ? undefined : DAYS_SHOWN_AT_FIRST)

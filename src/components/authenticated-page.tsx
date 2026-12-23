@@ -11,6 +11,7 @@ import { Button } from "./button";
 import { ErrorMessage, LoadingMessage } from "./feedback-messages";
 import { BackIcon } from "./icons";
 import { PersonAvatar } from "./person-avatar";
+import { SaveFailureNotice, SaveStatusLabel } from "./save-status";
 import { TabBar, type TabId } from "./tab-bar";
 
 export type PageLayout = {
@@ -43,16 +44,19 @@ export function AuthenticatedPage({
     <div className="mx-auto max-w-xl px-5 pb-32">
       <header className="flex min-h-17 items-center justify-between gap-2">
         <BrandLogo />
-        <Link
-          href="/mais"
-          aria-label={`Conta de ${user.name}`}
-          className="-mr-1 grid size-11 shrink-0 place-items-center rounded-full"
-        >
-          <PersonAvatar
-            name={user.name}
-            colorClassName={getPersonColorClassName(user.email)}
-          />
-        </Link>
+        <div className="flex items-center gap-3">
+          <SaveStatusLabel />
+          <Link
+            href="/mais"
+            aria-label={`Conta de ${user.name}`}
+            className="-mr-1 grid size-11 shrink-0 place-items-center rounded-full"
+          >
+            <PersonAvatar
+              name={user.name}
+              colorClassName={getPersonColorClassName(user.email)}
+            />
+          </Link>
+        </div>
       </header>
       <main className="pt-1">
         {backLink && (
@@ -65,6 +69,7 @@ export function AuthenticatedPage({
         )}
         {children(user)}
       </main>
+      <SaveFailureNotice />
       <TabBar activeTab={activeTab} />
     </div>
   );

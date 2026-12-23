@@ -187,3 +187,83 @@ export function PriceTagIllustration() {
     </Scene>
   );
 }
+
+/** A receipt with a few lines and the coin that paid for it. */
+export function ReceiptIllustration() {
+  return (
+    <Scene>
+      <path
+        d="M72 22h96v132l-12-10-12 10-12-10-12 10-12-10-12 10-12-10-12 10Z"
+        strokeWidth="3"
+        strokeLinejoin="round"
+        className="fill-surface stroke-outline"
+      />
+      <path
+        d="M90 46h38"
+        strokeWidth="10"
+        strokeLinecap="round"
+        className="stroke-brand"
+      />
+      <path
+        d="M90 72h34M90 92h26M90 112h34M144 72h6M144 92h6M144 112h6"
+        strokeWidth="7"
+        strokeLinecap="round"
+        className="stroke-line"
+      />
+      <Coin x={176} y={128} radius={25} />
+      <Sparkle x={48} y={58} size={12} />
+      <circle cx="196" cy="58" r="5" className="fill-brand" />
+      <circle cx="50" cy="118" r="4" className="fill-person-pink" />
+    </Scene>
+  );
+}
+
+/** A calculator next to a coin: the purchase before it happens. */
+export function CalculatorIllustration() {
+  const keys = Array.from({ length: 9 }, (_, index) => ({
+    x: 82 + (index % 3) * 27,
+    y: 78 + Math.floor(index / 3) * 25,
+    index,
+  }));
+  return (
+    <Scene>
+      <rect
+        x="68"
+        y="18"
+        width="104"
+        height="140"
+        rx="18"
+        className="fill-brand"
+      />
+      <rect
+        x="82"
+        y="33"
+        width="76"
+        height="32"
+        rx="9"
+        className="fill-on-brand"
+      />
+      <path
+        d="M128 49h18"
+        strokeWidth="7"
+        strokeLinecap="round"
+        className="stroke-[#ffd6e0]"
+      />
+      {keys.map(({ x, y, index }) => (
+        <rect
+          key={index}
+          x={x}
+          y={y}
+          width="22"
+          height="18"
+          rx="6"
+          className={index === 8 ? "fill-amber" : "fill-white/55"}
+        />
+      ))}
+      <Coin x={52} y={134} radius={22} />
+      <Sparkle x={196} y={54} size={12} />
+      <circle cx="198" cy="112" r="5" className="fill-brand" />
+      <circle cx="44" cy="70" r="4" className="fill-person-pink" />
+    </Scene>
+  );
+}

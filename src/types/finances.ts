@@ -21,7 +21,10 @@ export type FixedBillPayment = {
 export type FixedBill = {
   id: string;
   name: string;
+  /** With a percentage, recalculated whenever the income changes. */
   amountInCents: number;
+  /** 10 means 10% of the income. Empty when the amount is always the same. */
+  incomePercentage?: number | null;
   dueDay: number;
   categoryId: CategoryId;
   firstMonth: string;

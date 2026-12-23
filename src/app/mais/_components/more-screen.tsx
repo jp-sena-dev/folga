@@ -85,7 +85,10 @@ function AccountCard({ user }: { user: User }) {
       />
       {signOut.isError && (
         <div className="mt-4">
-          <ErrorMessage>Não deu para sair. Tente de novo.</ErrorMessage>
+          <ErrorMessage>
+            Não deu para sair sem perder suas últimas mudanças. Confira a
+            internet e tente de novo.
+          </ErrorMessage>
         </div>
       )}
       <Button

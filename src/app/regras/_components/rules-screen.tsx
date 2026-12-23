@@ -7,7 +7,7 @@ import { CategoryIcon } from "@/components/category-icon";
 import { EmptyState } from "@/components/empty-state";
 import { FinancesPage } from "@/components/finances-page";
 import { ForwardIcon, PlusIcon } from "@/components/icons";
-import { CalendarIllustration } from "@/components/illustrations";
+import { PriceTagIllustration } from "@/components/illustrations";
 import { PageTitle } from "@/components/page-title";
 import type { StatementRule } from "@/types/finances";
 import { getCategoryLabel } from "@/utils/categories";
@@ -52,7 +52,7 @@ function Rules({ rules }: { rules: StatementRule[] }) {
       </PageTitle>
       {rules.length === 0 ? (
         <EmptyState
-          illustration={<CalendarIllustration />}
+          illustration={<PriceTagIllustration />}
           title="Nenhuma regra"
           description="Crie uma aqui ou marque “Lembrar” ao importar um extrato."
         >

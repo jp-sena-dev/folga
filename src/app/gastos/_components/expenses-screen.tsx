@@ -4,10 +4,16 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/button";
 import { Card } from "@/components/card";
+import { EmptyState } from "@/components/empty-state";
+import { ExpenseSheet } from "@/components/expense-sheet";
 import { FinancesPage } from "@/components/finances-page";
-import { BackIcon, FileIcon, ForwardIcon } from "@/components/icons";
+import { FixedBillSheet } from "@/components/fixed-bill-sheet";
+import { BackIcon, FileIcon, ForwardIcon, PlusIcon } from "@/components/icons";
+import { ReceiptIllustration } from "@/components/illustrations";
+import { PageTitle } from "@/components/page-title";
 import { StatusBadge } from "@/components/status-badge";
-import type { Finances } from "@/types/finances";
+import { StepButton } from "@/components/step-button";
+import type { Finances, Income } from "@/types/finances";
 import {
   addMonths,
   countMonthsBetween,
@@ -28,10 +34,67 @@ const MONTHS_AHEAD = 12;
 export function ExpensesScreen() {
   return (
     <FinancesPage activeTab="expenses">
-      {(finances) => <MonthlyExpenses finances={finances} />}
+      {(finances) =>
+        hasAnySpending(finances) ? (
+          <MonthlyExpenses finances={finances} />
+        ) : (
+          <NoExpensesYet incomes={finances.incomes} />
+        )
+      }
     </FinancesPage>
   );
 }
+
+const hasAnySpending = ({ expenses, fixedBills, installmentPlans }: Finances) =>
+  expenses.length + fixedBills.length + installmentPlans.length > 0;
+
+function NoExpensesYet({ incomes }: { incomes: Income[] }) {
+  const [openSheet, setOpenSheet] = useState<"expense" | "bill" | null>(null);
+  const closeSheet = () => setOpenSheet(null);
+  return (
+    <>
+      <PageTitle>Gastos</PageTitle>
+      <EmptyState
+        illustration={<ReceiptIllustration />}
+        title="Nenhum gasto ainda"
+        description="Lance o que gastou hoje, cadastre as contas que vêm todo mês ou traga tudo do extrato."
+      >
+        <Button
+          variant="accent"
+          className="w-full"
+          onClick={() => setOpenSheet("expense")}
+        >
+          <PlusIcon />
+          Lançar gasto
+        </Button>
+        <Button
+          variant="secondary"
+          className="w-full"
+          onClick={() => setOpenSheet("bill")}
+        >
+          <PlusIcon />
+          Conta fixa
+        </Button>
+        <ImportLink />
+      </EmptyState>
+      {openSheet === "expense" && (
+        <ExpenseSheet expenses={[]} onClose={closeSheet} />
+      )}
+      {openSheet === "bill" && (
+        <FixedBillSheet incomes={incomes} onClose={closeSheet} />
+      )}
+    </>
+  );
+}
+
+const ImportLink = () => (
+  <Button asChild variant="secondary" className="w-full">
+    <Link href="/importar">
+      <FileIcon />
+      Importar extrato
+    </Link>
+  </Button>
+);
 
 function MonthlyExpenses({ finances }: { finances: Finances }) {
   const todayDate = getTodayDate();
@@ -45,22 +108,22 @@ function MonthlyExpenses({ finances }: { finances: Finances }) {
     <div className="space-y-4">
       <h1 className="sr-only">Gastos</h1>
       <div className="flex items-center gap-1">
-        <MonthButton
+        <StepButton
           label="Mês anterior"
           onClick={() => setMonth(addMonths(month, -1))}
         >
           <BackIcon />
-        </MonthButton>
+        </StepButton>
         <p aria-live="polite" className="flex-1 text-center font-bold">
           {capitalize(formatMonthAndYear(month))}
         </p>
-        <MonthButton
+        <StepButton
           label="Próximo mês"
           isDisabled={countMonthsBetween(currentMonth, month) >= MONTHS_AHEAD}
           onClick={() => setMonth(addMonths(month, 1))}
         >
           <ForwardIcon />
-        </MonthButton>
+        </StepButton>
       </div>
       <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
         <p>
@@ -77,6 +140,7 @@ function MonthlyExpenses({ finances }: { finances: Finances }) {
       </div>
       <FixedBillsCard
         fixedBills={finances.fixedBills}
+        incomes={finances.incomes}
         month={month}
         todayDate={todayDate}
       />
@@ -101,36 +165,7 @@ function MonthlyExpenses({ finances }: { finances: Finances }) {
         month={month}
         todayDate={todayDate}
       />
-      <Button asChild variant="secondary" className="w-full">
-        <Link href="/importar">
-          <FileIcon />
-          Importar extrato
-        </Link>
-      </Button>
+      <ImportLink />
     </div>
-  );
-}
-
-function MonthButton({
-  label,
-  isDisabled = false,
-  onClick,
-  children,
-}: {
-  label: string;
-  isDisabled?: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={isDisabled}
-      onClick={onClick}
-      className="grid size-11 cursor-pointer place-items-center rounded-full hover:bg-soft disabled:cursor-default disabled:opacity-30"
-    >
-      {children}
-    </button>
   );
 }

@@ -6,7 +6,7 @@ import { Card } from "@/components/card";
 import { EmptyState } from "@/components/empty-state";
 import { FinancesPage } from "@/components/finances-page";
 import { PlusIcon } from "@/components/icons";
-import { PriceTagIllustration } from "@/components/illustrations";
+import { CalendarIllustration } from "@/components/illustrations";
 import { InstallmentPlanSheet } from "@/components/installment-plan-sheet";
 import { LargeAmount } from "@/components/large-amount";
 import { PageTitle } from "@/components/page-title";
@@ -60,10 +60,12 @@ function Installments({ plans }: { plans: InstallmentPlan[] }) {
 
   return (
     <>
-      <PageTitle>Parcelas</PageTitle>
+      <PageTitle description="O que você comprou parcelado ou financiou, e quanto falta de cada um.">
+        Parcelas
+      </PageTitle>
       {plans.length === 0 ? (
         <EmptyState
-          illustration={<PriceTagIllustration />}
+          illustration={<CalendarIllustration />}
           title="Nenhuma parcela"
           description="Cadastre compras parceladas e financiamentos para ver quanto falta e quando acabam."
         >
@@ -71,22 +73,34 @@ function Installments({ plans }: { plans: InstallmentPlan[] }) {
         </EmptyState>
       ) : (
         <div className="space-y-4">
-          {activePlans.length > 0 && (
+          {activePlans.length > 0 ? (
             <TotalCard
               plans={activePlans}
               currentMonth={getMonthOfDate(todayDate)}
             />
+          ) : (
+            <Card>
+              <EmptyState
+                isCompact
+                title="Tudo quitado"
+                description="Nenhuma parcela em aberto. Esse dinheiro já está livre no mês."
+              />
+            </Card>
           )}
-          {[...activePlans, ...settledPlans].map((plan) => (
-            <InstallmentPlanCard
-              key={plan.id}
-              plan={plan}
-              todayDate={todayDate}
-              onEdit={() => setOpenSheet({ plan })}
-            />
-          ))}
-          {activePlans.length > 0 && <MoneyBackCard plans={activePlans} />}
+          <PlanList
+            title="Suas compras parceladas"
+            plans={activePlans}
+            todayDate={todayDate}
+            onEdit={(plan) => setOpenSheet({ plan })}
+          />
           {addButton}
+          {activePlans.length > 0 && <MoneyBackCard plans={activePlans} />}
+          <PlanList
+            title="Já quitadas"
+            plans={settledPlans}
+            todayDate={todayDate}
+            onEdit={(plan) => setOpenSheet({ plan })}
+          />
         </div>
       )}
       {openSheet && (
@@ -96,6 +110,41 @@ function Installments({ plans }: { plans: InstallmentPlan[] }) {
         />
       )}
     </>
+  );
+}
+
+function PlanList({
+  title,
+  plans,
+  todayDate,
+  onEdit,
+}: {
+  title: string;
+  plans: InstallmentPlan[];
+  todayDate: string;
+  onEdit: (plan: InstallmentPlan) => void;
+}) {
+  if (plans.length === 0) return null;
+  return (
+    <section className="pt-3">
+      <h2 className="flex items-baseline justify-between gap-3 text-xl font-extrabold tracking-tight">
+        {title}
+        <span className="shrink-0 text-sm font-normal tracking-normal text-muted">
+          {plans.length} {plans.length === 1 ? "compra" : "compras"}
+        </span>
+      </h2>
+      <ul className="mt-3 space-y-4">
+        {plans.map((plan) => (
+          <li key={plan.id}>
+            <InstallmentPlanCard
+              plan={plan}
+              todayDate={todayDate}
+              onEdit={() => onEdit(plan)}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -116,7 +165,7 @@ function TotalCard({
   const count = monthInstallments.length;
   return (
     <Card>
-      <h2 className="text-muted">Falta pagar</h2>
+      <h2 className="text-muted">Falta pagar, somando tudo</h2>
       <LargeAmount amountInCents={remainingInCents} maxSizeInRem={2.5} />
       <p className="mt-3 border-t border-line pt-3 text-sm text-muted">
         Em {formatMonthName(currentMonth)}:{" "}

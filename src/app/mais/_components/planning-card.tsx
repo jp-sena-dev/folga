@@ -1,19 +1,23 @@
 "use client";
 
 import { useState } from "react";
+import { z } from "zod";
 import { Button } from "@/components/button";
 import { Card } from "@/components/card";
 import { EditSheet } from "@/components/edit-sheet";
 import { AmountField } from "@/components/text-field";
 import { useChangeFinances } from "@/hooks/use-finances";
-import { saveMoneySettings } from "@/services/finances-service";
+import { useZodForm } from "@/hooks/use-zod-form";
 import type { Finances } from "@/types/finances";
-import { checkOptionalAmount } from "@/utils/field-validation";
-import {
-  formatAmountForInput,
-  formatCurrency,
-  parseCurrencyToCents,
-} from "@/utils/formatting";
+import { optionalAmountField } from "@/utils/field-schemas";
+import { saveMoneySettings } from "@/utils/finances-changes";
+import { formatAmountForInput, formatCurrency } from "@/utils/formatting";
+
+const planningSchema = z.object({
+  everyday: optionalAmountField,
+  reserve: optionalAmountField,
+  reserveGoal: optionalAmountField,
+});
 
 export function PlanningCard({ finances }: { finances: Finances }) {
   const [isEditing, setIsEditing] = useState(false);
@@ -67,64 +71,46 @@ function PlanningSheet({
   finances: Finances;
   onClose: () => void;
 }) {
-  const save = useChangeFinances(saveMoneySettings);
-  const [everydayText, setEverydayText] = useState(
-    formatAmountForInput(finances.everydayBudgetInCents),
-  );
-  const [reserveText, setReserveText] = useState(
-    formatAmountForInput(finances.reserveInCents),
-  );
-  const [goalText, setGoalText] = useState(
-    formatAmountForInput(finances.reserveGoalInCents),
-  );
+  const changeFinances = useChangeFinances();
+  const { control, handleSubmit } = useZodForm(planningSchema, {
+    defaultValues: {
+      everyday: formatAmountForInput(finances.everydayBudgetInCents),
+      reserve: formatAmountForInput(finances.reserveInCents),
+      reserveGoal: formatAmountForInput(finances.reserveGoalInCents),
+    },
+  });
   return (
     <EditSheet
       title="Planejamento"
-      errors={{
-        everyday: checkOptionalAmount(everydayText),
-        reserve: checkOptionalAmount(reserveText),
-        reserveGoal: checkOptionalAmount(goalText),
-      }}
-      saving={save}
-      onSave={() =>
-        save.mutate(
-          {
-            everydayBudgetInCents: parseCurrencyToCents(everydayText) ?? 0,
-            reserveInCents: parseCurrencyToCents(reserveText) ?? 0,
-            reserveGoalInCents: parseCurrencyToCents(goalText) ?? 0,
-          },
-          { onSuccess: onClose },
-        )
-      }
+      onSubmit={handleSubmit(({ everyday, reserve, reserveGoal }) => {
+        changeFinances(
+          saveMoneySettings({
+            everydayBudgetInCents: everyday,
+            reserveInCents: reserve,
+            reserveGoalInCents: reserveGoal,
+          }),
+        );
+        onClose();
+      })}
       onClose={onClose}
     >
-      {(errors) => (
-        <>
-          <AmountField
-            name="everyday"
-            label="Quanto quer gastar no dia a dia?"
-            hint="Mercado, transporte, lazer. Vazio, o app usa a média dos últimos 3 meses."
-            value={everydayText}
-            errorMessage={errors.everyday}
-            onValueChange={setEverydayText}
-          />
-          <AmountField
-            name="reserve"
-            label="Quanto tem guardado?"
-            value={reserveText}
-            errorMessage={errors.reserve}
-            onValueChange={setReserveText}
-          />
-          <AmountField
-            name="reserveGoal"
-            label="Quanto quer ter na reserva?"
-            hint="Uma boa meta são 3 a 6 meses das suas contas."
-            value={goalText}
-            errorMessage={errors.reserveGoal}
-            onValueChange={setGoalText}
-          />
-        </>
-      )}
+      <AmountField
+        control={control}
+        name="everyday"
+        label="Quanto quer gastar no dia a dia?"
+        hint="Mercado, transporte, lazer. Vazio, o app usa a média dos últimos 3 meses."
+      />
+      <AmountField
+        control={control}
+        name="reserve"
+        label="Quanto tem guardado?"
+      />
+      <AmountField
+        control={control}
+        name="reserveGoal"
+        label="Quanto quer ter na reserva?"
+        hint="Uma boa meta são 3 a 6 meses das suas contas."
+      />
     </EditSheet>
   );
 }

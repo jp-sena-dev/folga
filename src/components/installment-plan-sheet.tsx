@@ -1,26 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { Controller, useFormState, useWatch } from "react-hook-form";
+import { z } from "zod";
 import { useChangeFinances } from "@/hooks/use-finances";
-import {
-  removeInstallmentPlan,
-  saveInstallmentPlan,
-} from "@/services/finances-service";
+import { useZodForm } from "@/hooks/use-zod-form";
 import type { InstallmentPlan } from "@/types/finances";
 import { createId } from "@/utils/create-id";
 import { addMonths, getMonthOfDate, getTodayDate } from "@/utils/dates";
 import {
-  checkAmount,
-  checkName,
-  checkWholeNumber,
-} from "@/utils/field-validation";
+  amountField,
+  createWholeNumberField,
+  dueDayField,
+  getWholeNumberMessage,
+  nameField,
+} from "@/utils/field-schemas";
+import {
+  removeInstallmentPlan,
+  saveInstallmentPlan,
+} from "@/utils/finances-changes";
 import {
   capitalize,
   formatAmountForInput,
   formatCurrency,
   formatMonthName,
   formatShortMonthAndYear,
-  parseCurrencyToCents,
 } from "@/utils/formatting";
 import {
   countInstallmentsBefore,
@@ -32,6 +35,45 @@ import { AmountField, TextField } from "./text-field";
 
 const LONGEST_PLAN = 480;
 const SELECTABLE_MONTHS_AFTER_TODAY = 12;
+
+const installmentCountField = createWholeNumberField(1, LONGEST_PLAN);
+
+const installmentPlanSchema = z
+  .object({
+    name: nameField,
+    amount: amountField,
+    installmentCount: installmentCountField,
+    firstMonth: z.string(),
+    dueDay: dueDayField,
+    paidCount: createWholeNumberField(0, LONGEST_PLAN),
+  })
+  .refine((plan) => plan.paidCount <= plan.installmentCount, {
+    path: ["paidCount"],
+    error: ({ input }) =>
+      getWholeNumberMessage(
+        0,
+        (input as { installmentCount: number }).installmentCount,
+      ),
+    // Says so together with the other fields' errors, not only after them.
+    when: ({ issues }) =>
+      !issues.some(({ path }) =>
+        ["installmentCount", "paidCount"].includes(String(path?.[0])),
+      ),
+  });
+
+/** What came before the current month counts as paid. */
+function suggestPaidCount(
+  firstMonth: string,
+  countText: string,
+  currentMonth: string,
+) {
+  const { data: installmentCount } = installmentCountField.safeParse(countText);
+  return String(
+    installmentCount
+      ? countInstallmentsBefore({ firstMonth, installmentCount }, currentMonth)
+      : 0,
+  );
+}
 
 /** From far enough back for a long financing already under way. */
 function getFirstMonthOptions(currentMonth: string, selectedMonth: string) {
@@ -66,160 +108,143 @@ export function InstallmentPlanSheet({
   onClose: () => void;
   onSaved?: () => void;
 }) {
-  const save = useChangeFinances(saveInstallmentPlan);
-  const remove = useChangeFinances(removeInstallmentPlan);
+  const changeFinances = useChangeFinances();
   const currentMonth = getMonthOfDate(getTodayDate());
   const initialPlan = existingPlan ?? initialValues;
   const initialAmount = initialPlan
     ? getInstallmentAmountInCents(initialPlan, 0)
     : 0;
 
-  const [name, setName] = useState(initialPlan?.name ?? "");
-  const [amountText, setAmountText] = useState(
-    formatAmountForInput(initialAmount),
-  );
-  const [countText, setCountText] = useState(
-    String(initialPlan?.installmentCount ?? 12),
-  );
-  const [firstMonth, setFirstMonth] = useState(
-    initialPlan?.firstMonth ?? currentMonth,
-  );
-  const [dueDay, setDueDay] = useState(String(existingPlan?.dueDay ?? 10));
-  // null follows the first month: what came before this one counts as paid.
-  const [typedPaidCount, setTypedPaidCount] = useState<string | null>(
-    existingPlan ? String(existingPlan.paidCount) : null,
-  );
+  const initialCount = String(initialPlan?.installmentCount ?? 12);
+  const initialFirstMonth = initialPlan?.firstMonth ?? currentMonth;
 
-  const installmentAmount = parseCurrencyToCents(amountText) ?? 0;
-  const installmentCount = Number(countText);
-  const countError = checkWholeNumber(countText, 1, LONGEST_PLAN);
-  const paidCountText =
-    typedPaidCount ??
-    String(
-      countError
-        ? 0
-        : countInstallmentsBefore(
-            { firstMonth, installmentCount },
-            currentMonth,
-          ),
-    );
-  // Keeps the cents of totals that do not split evenly, like 100 in 3x.
-  const totalInCents =
+  const { control, handleSubmit, getValues, resetField } = useZodForm(
+    installmentPlanSchema,
+    {
+      defaultValues: {
+        name: initialPlan?.name ?? "",
+        amount: formatAmountForInput(initialAmount),
+        installmentCount: initialCount,
+        firstMonth: initialFirstMonth,
+        dueDay: String(existingPlan?.dueDay ?? 10),
+        paidCount: existingPlan
+          ? String(existingPlan.paidCount)
+          : suggestPaidCount(initialFirstMonth, initialCount, currentMonth),
+      },
+    },
+  );
+  const { dirtyFields } = useFormState({ control, name: "paidCount" });
+  const [amountText, countText, firstMonth] = useWatch({
+    control,
+    name: ["amount", "installmentCount", "firstMonth"],
+  });
+  const { data: amountInCents } = amountField.safeParse(amountText);
+  const { data: installmentCount } = installmentCountField.safeParse(countText);
+
+  /** Until the person answers how many were paid. */
+  function updateSuggestedPaidCount() {
+    if (existingPlan || dirtyFields.paidCount) return;
+    const [newFirstMonth, newCountText] = getValues([
+      "firstMonth",
+      "installmentCount",
+    ]);
+    resetField("paidCount", {
+      defaultValue: suggestPaidCount(newFirstMonth, newCountText, currentMonth),
+    });
+  }
+
+  /** Keeps the cents of totals that do not split evenly, like 100 in 3x. */
+  const getTotalInCents = (amount: number, count: number) =>
     initialPlan &&
-    installmentAmount === initialAmount &&
-    installmentCount === initialPlan.installmentCount
+    amount === initialAmount &&
+    count === initialPlan.installmentCount
       ? initialPlan.totalInCents
-      : installmentAmount * installmentCount;
-  const amountError = checkAmount(amountText);
+      : amount * count;
 
   return (
     <EditSheet
       title={existingPlan ? "Editar parcelas" : "Nova compra parcelada"}
       submitLabel="Salvar parcelas"
-      errors={{
-        name: checkName(name),
-        amount: amountError,
-        installmentCount: countError,
-        dueDay: checkWholeNumber(dueDay, 1, 31),
-        paidCount: checkWholeNumber(
-          paidCountText,
-          0,
-          countError ? LONGEST_PLAN : installmentCount,
-        ),
-      }}
-      saving={save}
       removal={
         existingPlan && {
-          isPending: remove.isPending,
-          isError: remove.isError,
           label: "Remover parcelas",
           description:
             "Remover esta compra? Ela some de todos os meses, inclusive dos passados.",
-          onRemove: () =>
-            remove.mutate(existingPlan.id, { onSuccess: onClose }),
+          onRemove: () => {
+            changeFinances(removeInstallmentPlan(existingPlan.id));
+            onClose();
+          },
         }
       }
-      onSave={() =>
-        save.mutate(
-          {
+      onSubmit={handleSubmit(({ amount, ...plan }) => {
+        changeFinances(
+          saveInstallmentPlan({
+            ...plan,
             id: existingPlan?.id ?? createId(),
-            name: name.trim(),
-            totalInCents,
-            installmentCount,
-            firstMonth,
-            dueDay: Number(dueDay),
-            paidCount: Number(paidCountText),
-          },
-          { onSuccess: onSaved },
-        )
-      }
+            totalInCents: getTotalInCents(amount, plan.installmentCount),
+          }),
+        );
+        onSaved();
+      })}
       onClose={onClose}
     >
-      {(errors) => (
-        <>
-          <TextField
-            name="name"
-            label="O que é?"
-            placeholder="Ex.: geladeira, financiamento do carro"
-            maxLength={60}
-            autoComplete="off"
-            value={name}
-            errorMessage={errors.name}
-            onValueChange={setName}
-          />
-          <div className="grid grid-cols-2 gap-3">
-            <AmountField
-              name="amount"
-              label="Valor da parcela"
-              value={amountText}
-              errorMessage={errors.amount}
-              onValueChange={setAmountText}
-            />
-            <TextField
-              name="installmentCount"
-              label="Quantas vezes?"
-              inputMode="numeric"
-              value={countText}
-              errorMessage={errors.installmentCount}
-              onValueChange={setCountText}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
+      <TextField
+        control={control}
+        name="name"
+        label="O que é?"
+        placeholder="Ex.: geladeira, financiamento do carro"
+        maxLength={60}
+        autoComplete="off"
+      />
+      <div className="grid grid-cols-2 gap-3">
+        <AmountField control={control} name="amount" label="Valor da parcela" />
+        <TextField
+          control={control}
+          name="installmentCount"
+          dependentFields={["paidCount"]}
+          onTextChange={updateSuggestedPaidCount}
+          label="Quantas vezes?"
+          inputMode="numeric"
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Controller
+          control={control}
+          name="firstMonth"
+          render={({ field }) => (
             <SelectField
               label="Primeira parcela"
-              value={firstMonth}
-              options={getFirstMonthOptions(currentMonth, firstMonth)}
-              onValueChange={setFirstMonth}
+              value={field.value}
+              options={getFirstMonthOptions(currentMonth, field.value)}
+              onValueChange={(month) => {
+                field.onChange(month);
+                updateSuggestedPaidCount();
+              }}
             />
-            <TextField
-              name="dueDay"
-              label="Vence todo dia"
-              inputMode="numeric"
-              value={dueDay}
-              errorMessage={errors.dueDay}
-              onValueChange={setDueDay}
-            />
-          </div>
-          <TextField
-            name="paidCount"
-            label="Quantas já pagou?"
-            inputMode="numeric"
-            value={paidCountText}
-            errorMessage={errors.paidCount}
-            onValueChange={setTypedPaidCount}
-          />
-          {!amountError && !countError && (
-            <p className="rounded-[1.125rem] bg-brand-soft px-4.5 py-3.5">
-              <strong className="block text-xl font-extrabold">
-                {formatCurrency(totalInCents)} no total
-              </strong>
-              De {formatShortMonthAndYear(firstMonth)} a{" "}
-              {formatShortMonthAndYear(
-                addMonths(firstMonth, installmentCount - 1),
-              )}
-            </p>
           )}
-        </>
+        />
+        <TextField
+          control={control}
+          name="dueDay"
+          label="Vence todo dia"
+          inputMode="numeric"
+        />
+      </div>
+      <TextField
+        control={control}
+        name="paidCount"
+        label="Quantas já pagou?"
+        inputMode="numeric"
+      />
+      {amountInCents && installmentCount && (
+        <p className="rounded-[1.125rem] bg-brand-soft px-4.5 py-3.5">
+          <strong className="block text-xl font-extrabold">
+            {formatCurrency(getTotalInCents(amountInCents, installmentCount))}{" "}
+            no total
+          </strong>
+          De {formatShortMonthAndYear(firstMonth)} a{" "}
+          {formatShortMonthAndYear(addMonths(firstMonth, installmentCount - 1))}
+        </p>
       )}
     </EditSheet>
   );

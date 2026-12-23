@@ -1,22 +1,31 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Form } from "radix-ui";
 import { useState } from "react";
+import { Controller, useWatch } from "react-hook-form";
+import { z } from "zod";
 import { Button } from "@/components/button";
 import { ChipGroup } from "@/components/chip-group";
+import { EmptyState } from "@/components/empty-state";
 import { ExpenseSheet } from "@/components/expense-sheet";
 import { FinancesPage } from "@/components/finances-page";
 import { PlusIcon } from "@/components/icons";
+import { CalculatorIllustration } from "@/components/illustrations";
+import { IncomeSheet } from "@/components/income-sheet";
 import { InstallmentPlanSheet } from "@/components/installment-plan-sheet";
 import { PageTitle } from "@/components/page-title";
 import { AmountField, TextField } from "@/components/text-field";
+import { useZodForm } from "@/hooks/use-zod-form";
 import type { Finances } from "@/types/finances";
 import { getMonthOfDate, getTodayDate } from "@/utils/dates";
-import { checkWholeNumber } from "@/utils/field-validation";
-import { parseCurrencyToCents } from "@/utils/formatting";
+import {
+  createWholeNumberField,
+  optionalAmountField,
+  optionalTextField,
+} from "@/utils/field-schemas";
 import { simulatePurchase } from "@/utils/purchase-simulation";
+import { PurchasePreview } from "./purchase-preview";
 import { PurchaseVerdict } from "./purchase-verdict";
 import { TermComparisonCard } from "./term-comparison-card";
 
@@ -31,6 +40,31 @@ const termOptions = [
   })),
   { value: CUSTOM_TERM, label: "Outro" },
 ];
+
+const purchaseFields = {
+  amount: optionalAmountField,
+  name: optionalTextField,
+};
+
+/** The typed number of installments only counts when "Outro" is chosen. */
+const purchaseSchema = z
+  .discriminatedUnion("chosenTerm", [
+    z.object({
+      ...purchaseFields,
+      chosenTerm: z.literal(CUSTOM_TERM),
+      customTerm: createWholeNumberField(1, LONGEST_TERM),
+    }),
+    z.object({
+      ...purchaseFields,
+      chosenTerm: z.enum(COMMON_TERMS.map(String)),
+      customTerm: z.string(),
+    }),
+  ])
+  .transform(({ amount, name, chosenTerm, customTerm }) => ({
+    totalInCents: amount,
+    name,
+    term: Number(chosenTerm === CUSTOM_TERM ? customTerm : chosenTerm),
+  }));
 
 export function SimulatorScreen() {
   return (
@@ -52,44 +86,37 @@ export function SimulatorScreen() {
 }
 
 function MissingIncomeNotice() {
+  const [isAddingIncome, setIsAddingIncome] = useState(false);
   return (
-    <div className="rounded-[1.375rem] bg-soft p-5">
-      <p className="mb-4 font-semibold">
-        Para responder, o app precisa saber quanto você ganha por mês.
-      </p>
-      <Button asChild variant="accent" className="w-full">
-        <Link href="/mais">Cadastrar minha renda</Link>
-      </Button>
-    </div>
+    <>
+      <EmptyState
+        illustration={<CalculatorIllustration />}
+        title="Falta a sua renda"
+        description="Com quanto você ganha por mês, o app calcula se a compra cabe."
+      >
+        <Button
+          variant="accent"
+          className="w-full"
+          onClick={() => setIsAddingIncome(true)}
+        >
+          <PlusIcon />
+          Cadastrar renda
+        </Button>
+      </EmptyState>
+      {isAddingIncome && (
+        <IncomeSheet onClose={() => setIsAddingIncome(false)} />
+      )}
+    </>
   );
 }
 
 function Simulator({ finances }: { finances: Finances }) {
-  const router = useRouter();
-  const [amountText, setAmountText] = useState("");
-  const [name, setName] = useState("");
-  const [chosenTerm, setChosenTerm] = useState("10");
-  const [customTermText, setCustomTermText] = useState("24");
-  const [isAdding, setIsAdding] = useState(false);
-
-  const currentMonth = getMonthOfDate(getTodayDate());
-  const totalInCents = parseCurrencyToCents(amountText) ?? 0;
-  const isCustomTerm = chosenTerm === CUSTOM_TERM;
-  const termError = isCustomTerm
-    ? checkWholeNumber(customTermText, 1, LONGEST_TERM)
-    : undefined;
-  const term = Number(isCustomTerm ? customTermText : chosenTerm);
-  const simulate = (installmentCount: number) =>
-    simulatePurchase(finances, totalInCents, installmentCount, currentMonth);
-  const simulation = totalInCents > 0 && !termError ? simulate(term) : null;
-  const comparedTerms = [...new Set([...COMMON_TERMS, term])].sort(
-    (first, second) => first - second,
-  );
-
-  function chooseTerm(newTerm: number) {
-    const isCommon = COMMON_TERMS.includes(newTerm);
-    setChosenTerm(isCommon ? String(newTerm) : CUSTOM_TERM);
-  }
+  const { control, setValue } = useZodForm(purchaseSchema, {
+    mode: "onChange",
+    defaultValues: { amount: "", name: "", chosenTerm: "10", customTerm: "24" },
+  });
+  const typedPurchase = useWatch({ control });
+  const { data: purchase } = purchaseSchema.safeParse(typedPurchase);
 
   return (
     <div className="space-y-4">
@@ -98,73 +125,111 @@ function Simulator({ finances }: { finances: Finances }) {
         onSubmit={(event) => event.preventDefault()}
         className="space-y-4"
       >
-        <AmountField
-          name="amount"
-          label="Quanto custa?"
-          autoComplete="off"
-          value={amountText}
-          errorMessage={
-            amountText && totalInCents === 0
-              ? "Digite um valor, como 1.500,00."
-              : undefined
-          }
-          onValueChange={setAmountText}
-        />
+        <AmountField control={control} name="amount" label="Quanto custa?" />
         <TextField
+          control={control}
           name="name"
           label="O que é? (opcional)"
           placeholder="Ex.: celular"
           maxLength={60}
           autoComplete="off"
-          value={name}
-          onValueChange={setName}
         />
         <div>
           <p className="mb-1.5 font-semibold">Em quantas vezes?</p>
-          <ChipGroup
-            label="Em quantas vezes?"
-            value={chosenTerm}
-            options={termOptions}
-            onValueChange={setChosenTerm}
+          <Controller
+            control={control}
+            name="chosenTerm"
+            render={({ field }) => (
+              <ChipGroup
+                label="Em quantas vezes?"
+                value={field.value}
+                options={termOptions}
+                onValueChange={field.onChange}
+              />
+            )}
           />
         </div>
-        {isCustomTerm && (
+        {typedPurchase.chosenTerm === CUSTOM_TERM && (
           <TextField
+            control={control}
             name="customTerm"
             label="Número de parcelas"
             inputMode="numeric"
-            value={customTermText}
-            errorMessage={termError}
-            onValueChange={setCustomTermText}
           />
         )}
       </Form.Root>
-      {simulation && (
-        <>
-          <PurchaseVerdict simulation={simulation} />
-          <Button
-            variant="accent"
-            className="w-full"
-            onClick={() => setIsAdding(true)}
-          >
-            <PlusIcon />
-            {term === 1 ? "Lançar como gasto" : "Adicionar às parcelas"}
-          </Button>
-          <TermComparisonCard
-            simulations={comparedTerms.map(simulate)}
-            chosenTerm={term}
-            onChooseTerm={chooseTerm}
-          />
-        </>
+      {purchase && purchase.totalInCents > 0 ? (
+        <SimulationResult
+          finances={finances}
+          purchase={purchase}
+          onChooseTerm={(term) =>
+            setValue(
+              "chosenTerm",
+              COMMON_TERMS.includes(term) ? String(term) : CUSTOM_TERM,
+            )
+          }
+        />
+      ) : (
+        <EmptyState
+          isCompact
+          illustration={<CalculatorIllustration />}
+          title="A resposta aparece aqui"
+          description="Digite quanto custa para ver se cabe e comparar os prazos."
+        />
       )}
-      {isAdding && simulation && term === 1 && (
+    </div>
+  );
+}
+
+function SimulationResult({
+  finances,
+  purchase: { totalInCents, name, term },
+  onChooseTerm,
+}: {
+  finances: Finances;
+  purchase: z.output<typeof purchaseSchema>;
+  onChooseTerm: (term: number) => void;
+}) {
+  const router = useRouter();
+  const [isAdding, setIsAdding] = useState(false);
+  const currentMonth = getMonthOfDate(getTodayDate());
+  const simulate = (installmentCount: number) =>
+    simulatePurchase(finances, totalInCents, installmentCount, currentMonth);
+  const simulation = simulate(term);
+  const comparedTerms = [...new Set([...COMMON_TERMS, term])].sort(
+    (first, second) => first - second,
+  );
+
+  return (
+    <>
+      <PurchaseVerdict simulation={simulation} />
+      <Button
+        variant="accent"
+        className="w-full"
+        onClick={() => setIsAdding(true)}
+      >
+        <PlusIcon />
+        {term === 1 ? "Lançar como gasto" : "Adicionar às parcelas"}
+      </Button>
+      <PurchasePreview
+        finances={finances}
+        simulation={simulation}
+        purchaseName={name}
+        currentMonth={currentMonth}
+      />
+      <TermComparisonCard
+        simulations={comparedTerms.map(simulate)}
+        chosenTerm={term}
+        onChooseTerm={onChooseTerm}
+      />
+      {isAdding && term === 1 && (
         <ExpenseSheet
           expenses={finances.expenses}
           initialValues={{ amountInCents: totalInCents, description: name }}
           onClose={() => setIsAdding(false)}
         />
       )}
-      {isAdding && simulation && term > 1 && (
+      {isAdding && term > 1 && (
         <InstallmentPlanSheet
           initialValues={{
             name,
@@ -180,6 +245,6 @@ function Simulator({ finances }: { finances: Finances }) {
           }}
         />
       )}
-    </div>
+    </>
   );
 }

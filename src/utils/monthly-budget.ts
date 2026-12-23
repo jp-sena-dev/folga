@@ -8,7 +8,7 @@ import { getInstallmentOfMonth } from "./installments";
 
 /** Up to 30% of the income in installments is healthy; above 40% is too much. */
 export const HEALTHY_DEBT_RATIO = 0.3;
-const EXCESSIVE_DEBT_RATIO = 0.4;
+export const EXCESSIVE_DEBT_RATIO = 0.4;
 /** Less than this share of the income left over makes a month tight. */
 const COMFORTABLE_LEFTOVER_RATIO = 0.1;
 const MONTHS_IN_EVERYDAY_AVERAGE = 3;
@@ -73,6 +73,41 @@ function getStatus(
   return "comfortable";
 }
 
+/** Paid ahead of time leaves out: that money no longer leaves in the future. */
+export const listInstallmentsOfMonth = (
+  plans: InstallmentPlan[],
+  month: string,
+  currentMonth: string,
+) =>
+  plans.flatMap((plan) => {
+    const installment = getInstallmentOfMonth(plan, month);
+    return installment && !(installment.isPaid && month > currentMonth)
+      ? [{ ...installment, plan }]
+      : [];
+  });
+
+/** What already left the pocket: paid bills and installments, plus expenses. */
+export function getSpentSoFar(
+  { fixedBills, installmentPlans, expenses }: Finances,
+  month: string,
+) {
+  const billsInCents = sumAmounts(
+    listMonthlyBills(fixedBills, month).filter(({ isPaid }) => isPaid),
+  );
+  const installmentsInCents = sumAmounts(
+    listInstallmentsOfMonth(installmentPlans, month, month).filter(
+      ({ isPaid }) => isPaid,
+    ),
+  );
+  const everydayInCents = sumAmounts(listExpensesOfMonth(expenses, month));
+  return {
+    billsInCents,
+    installmentsInCents,
+    everydayInCents,
+    totalInCents: billsInCents + installmentsInCents + everydayInCents,
+  };
+}
+
 /** The extras answer "what if I bought this?" without saving anything. */
 export function getMonthlyBudget(
   finances: Finances,
@@ -88,11 +123,7 @@ export function getMonthlyBudget(
     ? [...finances.installmentPlans, extras.plan]
     : finances.installmentPlans;
   const installmentsInCents = sumAmounts(
-    plans
-      .map((plan) => getInstallmentOfMonth(plan, month))
-      .filter((installment) => installment !== null)
-      // Paid ahead of time: that money no longer leaves in the future.
-      .filter(({ isPaid }) => !(isPaid && month > currentMonth)),
+    listInstallmentsOfMonth(plans, month, currentMonth),
   );
   const everydaySpentInCents = sumAmounts(
     listExpensesOfMonth(finances.expenses, month),

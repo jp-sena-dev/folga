@@ -1,6 +1,9 @@
 import type { Finances, InstallmentPlan } from "@/types/finances";
 import { addMonths, listMonths } from "./dates";
-import { getInstallmentAmountInCents } from "./installments";
+import {
+  getInstallmentAmountInCents,
+  getInstallmentOfMonth,
+} from "./installments";
 import {
   getMonthlyBudget,
   type BudgetStatus,
@@ -8,6 +11,8 @@ import {
 } from "./monthly-budget";
 
 export type PurchaseSimulation = {
+  /** The purchase as a plan; a cash one is a single installment. */
+  plan: InstallmentPlan;
   installmentCount: number;
   firstMonth: string;
   installmentInCents: number;
@@ -21,6 +26,10 @@ const STATUS_SEVERITY: Record<BudgetStatus, number> = {
   tight: 1,
   short: 2,
 };
+
+/** How much of the purchase falls on the month. */
+export const getPurchaseInCents = (purchase: InstallmentPlan, month: string) =>
+  getInstallmentOfMonth(purchase, month)?.amountInCents ?? 0;
 
 /** One payment is made now; installments start next month. */
 export function simulatePurchase(
@@ -49,6 +58,7 @@ export function simulatePurchase(
     ),
   );
   return {
+    plan,
     installmentCount,
     firstMonth,
     installmentInCents: getInstallmentAmountInCents(plan, 0),

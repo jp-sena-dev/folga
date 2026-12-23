@@ -5,6 +5,7 @@ import type { Finances } from "@/types/finances";
 import { addDays, getMonthOfDate } from "@/utils/dates";
 import { formatDayAndMonth } from "@/utils/formatting";
 import { listUpcomingPayments } from "@/utils/upcoming-payments";
+import { EmptyCard } from "./empty-card";
 
 const VISIBLE_PAYMENTS = 4;
 
@@ -25,7 +26,14 @@ export function UpcomingPaymentsCard({
   todayDate: string;
 }) {
   const payments = listUpcomingPayments(finances, todayDate);
-  if (payments.length === 0) return null;
+  if (payments.length === 0)
+    return (
+      <EmptyCard
+        title="Nenhuma conta por vir"
+        description="Contas fixas e parcelas aparecem aqui antes de vencer."
+        link={{ href: "/gastos", label: "Cadastrar conta fixa" }}
+      />
+    );
   const endOfWeek = addDays(todayDate, 7);
   const dueSoonCount = payments.filter(
     ({ dueDate }) => dueDate <= endOfWeek,

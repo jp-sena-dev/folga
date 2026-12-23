@@ -4,11 +4,10 @@ import { useState } from "react";
 import { Button } from "@/components/button";
 import { Card } from "@/components/card";
 import { SegmentedControl } from "@/components/chip-group";
-import { ErrorMessage } from "@/components/feedback-messages";
 import { StatusBadge } from "@/components/status-badge";
 import { useChangeFinances } from "@/hooks/use-finances";
-import { importStatement } from "@/services/finances-service";
 import type { Finances } from "@/types/finances";
+import { importStatement } from "@/utils/finances-changes";
 import { formatCurrency, sumAmounts } from "@/utils/formatting";
 import type { StatementFile, StatementKind } from "@/utils/statement-file";
 import {
@@ -66,7 +65,7 @@ function LineReview({
   kind,
   onImported,
 }: ReviewProps & { kind: StatementKind }) {
-  const save = useChangeFinances(importStatement);
+  const changeFinances = useChangeFinances();
   const [initialLines] = useState(() =>
     buildStatementLines(finances, statement.entries, kind),
   );
@@ -128,24 +127,17 @@ function LineReview({
         onChangeLine={changeLine}
       />
       <div className="sticky bottom-20 space-y-2 rounded-[1.375rem] border border-line bg-canvas p-3 shadow-lg">
-        {save.isError && (
-          <ErrorMessage>
-            Não deu para salvar. Confira a internet e tente de novo.
-          </ErrorMessage>
-        )}
         <Button
           variant="accent"
           className="w-full"
-          disabled={selectedLines.length === 0 || save.isPending}
-          onClick={() =>
-            save.mutate(lines, {
-              onSuccess: () => onImported(selectedLines.length),
-            })
-          }
+          disabled={selectedLines.length === 0}
+          onClick={() => {
+            changeFinances(importStatement(lines));
+            onImported(selectedLines.length);
+          }}
         >
-          {save.isPending
-            ? "Adicionando…"
-            : `Adicionar ${selectedLines.length} ${selectedLines.length === 1 ? "gasto" : "gastos"}`}
+          Adicionar {selectedLines.length}{" "}
+          {selectedLines.length === 1 ? "gasto" : "gastos"}
         </Button>
         <p className="text-center text-sm text-muted">
           {formatCurrency(sumAmounts(selectedLines))} no total. Sem categoria

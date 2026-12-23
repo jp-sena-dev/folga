@@ -1,10 +1,16 @@
 import Link from "next/link";
-import { CardIcon, HomeIcon, ListIcon, MoreIcon, QuestionIcon } from "./icons";
+import {
+  CardIcon,
+  HomeIcon,
+  ListIcon,
+  MoreIcon,
+  CalculatorIcon,
+} from "./icons";
 
 const tabs = [
   { id: "home", href: "/inicio", label: "Início", Icon: HomeIcon },
   { id: "expenses", href: "/gastos", label: "Gastos", Icon: ListIcon },
-  { id: "simulator", href: "/simular", label: "Simular", Icon: QuestionIcon },
+  { id: "simulator", href: "/simular", label: "Simular", Icon: CalculatorIcon },
   { id: "installments", href: "/parcelas", label: "Parcelas", Icon: CardIcon },
   { id: "more", href: "/mais", label: "Mais", Icon: MoreIcon },
 ] as const;

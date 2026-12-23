@@ -8,6 +8,7 @@ export const CATEGORIES = [
   { id: "streaming", label: "Streaming" },
   { id: "shopping", label: "Compras" },
   { id: "education", label: "Educação" },
+  { id: "investments", label: "Investimentos" },
   { id: "other", label: "Outros" },
 ] as const;
 

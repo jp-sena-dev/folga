@@ -7,15 +7,9 @@ import {
 } from "@/utils/formatting";
 import {
   getDailyAllowanceInCents,
-  type BudgetStatus,
   type MonthlyBudget,
 } from "@/utils/monthly-budget";
-
-const statusClassNames: Record<BudgetStatus, string> = {
-  comfortable: "bg-brand",
-  tight: "bg-amber",
-  short: "bg-danger-fill",
-};
+import { statusFillClassNames } from "./budget-status";
 
 function describeBudget(
   finances: Finances,
@@ -57,7 +51,7 @@ export function BudgetHero({
 
   return (
     <section
-      className={`rounded-[1.625rem] p-5 text-on-brand ${hasIncome ? statusClassNames[budget.status] : "bg-amber"}`}
+      className={`rounded-[1.625rem] p-5 text-on-brand ${hasIncome ? statusFillClassNames[budget.status] : "bg-amber"}`}
     >
       <h2 className="font-semibold">{label}</h2>
       <LargeAmount

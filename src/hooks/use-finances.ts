@@ -1,7 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getFinances } from "@/services/finances-service";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  getFinances,
+  isMissingPermissionError,
+} from "@/services/finances-service";
+import { queueChange } from "@/services/pending-changes";
 import type { Finances } from "@/types/finances";
+import type { User } from "@/types/user";
+import { applyChanges, type FinancesChange } from "@/utils/finances-changes";
 import { queryKeys } from "./query-keys";
+
+export { isMissingPermissionError };
+
+const FAILED_READ_RETRIES = 2;
 
 /**
  * Firestore charges for each read, so what is loaded stays in memory: neither
@@ -14,20 +24,29 @@ export function useFinances() {
     queryFn: getFinances,
     staleTime: Infinity,
     gcTime: Infinity,
+    // Trying again only helps when the connection failed, and a page that
+    // opens after a failure shows it instead of starting over.
+    retry: (failureCount, error) =>
+      failureCount < FAILED_READ_RETRIES && !isMissingPermissionError(error),
+    retryOnMount: false,
+    refetchOnWindowFocus: ({ state }) => !isMissingPermissionError(state.error),
   });
 }
 
-/** Runs one of finances-service's changes and shows the result everywhere. */
-export function useChangeFinances<Input>(
-  change: (input: Input) => Promise<Finances>,
-) {
+/**
+ * Changes what is on the screen at once; Firestore gets it a moment later,
+ * together with the next ones. useSaveStatus tells how that went.
+ */
+export function useChangeFinances() {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: change,
-    onSuccess: async (finances) => {
-      // A read that began before the change could bring the old data back.
-      await queryClient.cancelQueries({ queryKey: queryKeys.finances });
-      queryClient.setQueryData(queryKeys.finances, finances);
-    },
-  });
+  return (change: FinancesChange) => {
+    const user = queryClient.getQueryData<User | null>(queryKeys.currentUser);
+    const finances = queryClient.getQueryData<Finances>(queryKeys.finances);
+    if (!user || !finances) return;
+    const showFinances = (newFinances: Finances) => {
+      queryClient.setQueryData(queryKeys.finances, newFinances);
+    };
+    showFinances(applyChanges(finances, [change]));
+    queueChange(user.id, change, showFinances);
+  };
 }

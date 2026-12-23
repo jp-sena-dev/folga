@@ -1,18 +1,33 @@
 "use client";
 
 import { useState } from "react";
+import { Controller } from "react-hook-form";
+import { z } from "zod";
 import { useChangeFinances } from "@/hooks/use-finances";
-import { removeExpense, saveExpense } from "@/services/finances-service";
+import { useZodForm } from "@/hooks/use-zod-form";
 import type { Expense } from "@/types/finances";
 import { CATEGORIES, type CategoryId } from "@/utils/categories";
 import { createId } from "@/utils/create-id";
 import { getTodayDate } from "@/utils/dates";
-import { checkAmount, checkDate } from "@/utils/field-validation";
+import {
+  amountField,
+  categoryField,
+  dateField,
+  optionalTextField,
+} from "@/utils/field-schemas";
+import { removeExpense, saveExpense } from "@/utils/finances-changes";
 import { formatAmountForInput, parseCurrencyToCents } from "@/utils/formatting";
 import { getCategoryIcon } from "./category-icon";
 import { ChipGroup, chipClassName } from "./chip-group";
 import { EditSheet } from "./edit-sheet";
 import { AmountField, TextField } from "./text-field";
+
+const expenseSchema = z.object({
+  amount: amountField,
+  categoryId: categoryField,
+  description: optionalTextField,
+  date: dateField,
+});
 
 const QUICK_AMOUNTS_IN_CENTS = [1000, 2000, 5000, 10000];
 
@@ -39,88 +54,78 @@ export function ExpenseSheet({
   >;
   onClose: () => void;
 }) {
-  const save = useChangeFinances(saveExpense);
-  const remove = useChangeFinances(removeExpense);
+  const changeFinances = useChangeFinances();
   const [categories] = useState(() => sortCategoriesByUse(expenses));
-  const [amountText, setAmountText] = useState(
-    formatAmountForInput(
-      existingExpense?.amountInCents ?? initialValues?.amountInCents ?? 0,
-    ),
-  );
-  const [categoryId, setCategoryId] = useState(
-    existingExpense?.categoryId ?? categories[0].id,
-  );
-  const [description, setDescription] = useState(
-    existingExpense?.description ?? initialValues?.description ?? "",
-  );
-  const [date, setDate] = useState(
-    existingExpense?.date ?? initialValues?.date ?? getTodayDate(),
+  const initialExpense = existingExpense ?? initialValues;
+  const { control, handleSubmit, getValues, setValue } = useZodForm(
+    expenseSchema,
+    {
+      defaultValues: {
+        amount: formatAmountForInput(initialExpense?.amountInCents ?? 0),
+        categoryId: existingExpense?.categoryId ?? categories[0].id,
+        description: initialExpense?.description ?? "",
+        date: initialExpense?.date ?? getTodayDate(),
+      },
+    },
   );
 
-  const amountInCents = parseCurrencyToCents(amountText) ?? 0;
+  function addToAmount(quickAmount: number) {
+    const typedAmount = parseCurrencyToCents(getValues("amount")) ?? 0;
+    setValue("amount", formatAmountForInput(typedAmount + quickAmount), {
+      shouldValidate: true,
+    });
+  }
 
   return (
     <EditSheet
       title={existingExpense ? "Editar gasto" : "Novo gasto"}
       submitLabel="Salvar gasto"
-      errors={{ amount: checkAmount(amountText), date: checkDate(date) }}
-      saving={save}
       removal={
         existingExpense && {
-          isPending: remove.isPending,
-          isError: remove.isError,
           label: "Remover gasto",
           description: "Remover este gasto?",
-          onRemove: () =>
-            remove.mutate(existingExpense.id, { onSuccess: onClose }),
+          onRemove: () => {
+            changeFinances(removeExpense(existingExpense.id));
+            onClose();
+          },
         }
       }
-      onSave={() =>
-        save.mutate(
-          {
+      onSubmit={handleSubmit(({ amount, ...expense }) => {
+        changeFinances(
+          saveExpense({
+            ...expense,
             id: existingExpense?.id ?? createId(),
-            date,
-            description: description.trim(),
-            amountInCents,
-            categoryId,
+            amountInCents: amount,
             importKey: existingExpense?.importKey ?? null,
-          },
-          { onSuccess: onClose },
-        )
-      }
+          }),
+        );
+        onClose();
+      })}
       onClose={onClose}
     >
-      {(errors) => (
-        <>
-          <AmountField
-            name="amount"
-            label="Valor"
-            value={amountText}
-            errorMessage={errors.amount}
-            onValueChange={setAmountText}
-          />
-          <div className="flex flex-wrap gap-2">
-            {QUICK_AMOUNTS_IN_CENTS.map((quickAmount) => (
-              <button
-                key={quickAmount}
-                type="button"
-                onClick={() =>
-                  setAmountText(
-                    formatAmountForInput(amountInCents + quickAmount),
-                  )
-                }
-                className={chipClassName}
-              >
-                + R$ {quickAmount / 100}
-              </button>
-            ))}
-          </div>
-          <div>
-            <p className="mb-1.5 font-semibold">Categoria</p>
+      <AmountField control={control} name="amount" label="Valor" />
+      <div className="flex flex-wrap gap-2">
+        {QUICK_AMOUNTS_IN_CENTS.map((quickAmount) => (
+          <button
+            key={quickAmount}
+            type="button"
+            onClick={() => addToAmount(quickAmount)}
+            className={chipClassName}
+          >
+            + R$ {quickAmount / 100}
+          </button>
+        ))}
+      </div>
+      <div>
+        <p className="mb-1.5 font-semibold">Categoria</p>
+        <Controller
+          control={control}
+          name="categoryId"
+          render={({ field }) => (
             <ChipGroup
               label="Categoria"
-              value={categoryId}
-              onValueChange={setCategoryId}
+              value={field.value}
+              onValueChange={field.onChange}
               options={categories.map(({ id, label }) => {
                 const Icon = getCategoryIcon(id);
                 return {
@@ -134,26 +139,18 @@ export function ExpenseSheet({
                 };
               })}
             />
-          </div>
-          <TextField
-            name="description"
-            label="Descrição (opcional)"
-            placeholder="Ex.: feira"
-            maxLength={80}
-            autoComplete="off"
-            value={description}
-            onValueChange={setDescription}
-          />
-          <TextField
-            name="date"
-            label="Dia"
-            type="date"
-            value={date}
-            errorMessage={errors.date}
-            onValueChange={setDate}
-          />
-        </>
-      )}
+          )}
+        />
+      </div>
+      <TextField
+        control={control}
+        name="description"
+        label="Descrição (opcional)"
+        placeholder="Ex.: feira"
+        maxLength={80}
+        autoComplete="off"
+      />
+      <TextField control={control} name="date" label="Dia" type="date" />
     </EditSheet>
   );
 }

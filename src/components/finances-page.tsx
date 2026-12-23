@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useFinances } from "@/hooks/use-finances";
+import { isMissingPermissionError, useFinances } from "@/hooks/use-finances";
 import type { Finances } from "@/types/finances";
 import type { User } from "@/types/user";
 import { AuthenticatedPage, type PageLayout } from "./authenticated-page";
@@ -29,13 +29,15 @@ function FinancesLoader({
   user: User;
   children: FinancesContent;
 }) {
-  const { data: finances, isError, isFetching, refetch } = useFinances();
+  const { data: finances, error, isError, isFetching, refetch } = useFinances();
   if (finances) return children(finances, user);
   if (isError && !isFetching)
     return (
       <div className="space-y-4">
         <ErrorMessage>
-          Não deu para carregar seus dados. Confira a internet e tente de novo.
+          {isMissingPermissionError(error)
+            ? "Você entrou, mas o Firebase não liberou seus dados: falta publicar as regras do Folga no Firestore."
+            : "Não deu para carregar seus dados. Confira a internet e tente de novo."}
         </ErrorMessage>
         <Button variant="secondary" onClick={() => refetch()}>
           Tentar de novo

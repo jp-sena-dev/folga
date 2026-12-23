@@ -5,37 +5,51 @@ import { Button } from "@/components/button";
 import { Card } from "@/components/card";
 import { CategoryIcon } from "@/components/category-icon";
 import { Checkbox } from "@/components/checkbox";
-import { ErrorMessage } from "@/components/feedback-messages";
+import { EmptyState } from "@/components/empty-state";
 import { FixedBillSheet } from "@/components/fixed-bill-sheet";
 import { PlusIcon } from "@/components/icons";
 import { MoneyRow } from "@/components/money-row";
 import { StatusBadge } from "@/components/status-badge";
 import { useChangeFinances } from "@/hooks/use-finances";
-import { setFixedBillPaid } from "@/services/finances-service";
-import type { FixedBill } from "@/types/finances";
+import type { FixedBill, Income } from "@/types/finances";
+import type { CategoryId } from "@/utils/categories";
+import { setFixedBillPaid } from "@/utils/finances-changes";
 import { listMonthlyBills, type MonthlyBill } from "@/utils/fixed-bills";
-import { formatCurrency, sumAmounts } from "@/utils/formatting";
+import { formatCurrency, formatDecimal, sumAmounts } from "@/utils/formatting";
 
 function describeBill(
-  { dueDate, isPaid, isFromStatement }: MonthlyBill,
+  { bill, dueDate, isPaid, isFromStatement }: MonthlyBill,
   todayDate: string,
 ): string {
   let status = dueDate < todayDate ? "atrasada" : "a pagar";
   if (isPaid) status = isFromStatement ? "veio do extrato" : "paga";
-  return `dia ${Number(dueDate.slice(8))} · ${status}`;
+  return [
+    `dia ${Number(dueDate.slice(8))}`,
+    status,
+    // Non-breaking spaces, so the line breaks before it and not inside.
+    bill.incomePercentage &&
+      `${formatDecimal(bill.incomePercentage)}%\u00a0do\u00a0salário`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export function FixedBillsCard({
   fixedBills,
+  incomes,
   month,
   todayDate,
 }: {
   fixedBills: FixedBill[];
+  incomes: Income[];
   month: string;
   todayDate: string;
 }) {
-  const setPaid = useChangeFinances(setFixedBillPaid);
-  const [openSheet, setOpenSheet] = useState<{ bill?: FixedBill } | null>(null);
+  const changeFinances = useChangeFinances();
+  const [openSheet, setOpenSheet] = useState<{
+    bill?: FixedBill;
+    categoryId?: CategoryId;
+  } | null>(null);
   const monthlyBills = listMonthlyBills(fixedBills, month);
   return (
     <Card>
@@ -49,9 +63,11 @@ export function FixedBillsCard({
           pagou.
         </p>
       ) : (
-        <p className="mt-1 text-muted">
-          Aluguel, internet, escola: cadastre uma vez e elas aparecem todo mês.
-        </p>
+        <EmptyState
+          isCompact
+          title="Nenhuma conta fixa neste mês"
+          description="Aluguel, internet, dízimo, investimento: cadastre uma vez e aparecem todo mês."
+        />
       )}
       <ul className="mt-1 divide-y divide-line">
         {monthlyBills.map((monthlyBill) => {
@@ -61,13 +77,10 @@ export function FixedBillsCard({
               <Checkbox
                 aria-label={`${bill.name}: paga`}
                 checked={isPaid}
-                disabled={setPaid.isPending}
                 onCheckedChange={(checked) =>
-                  setPaid.mutate({
-                    billId: bill.id,
-                    month,
-                    isPaid: checked === true,
-                  })
+                  changeFinances(
+                    setFixedBillPaid(bill.id, month, checked === true),
+                  )
                 }
               />
               <MoneyRow
@@ -82,20 +95,29 @@ export function FixedBillsCard({
           );
         })}
       </ul>
-      {setPaid.isError && (
-        <ErrorMessage>Não deu para salvar. Tente de novo.</ErrorMessage>
-      )}
-      <Button
-        variant="secondary"
-        className="mt-3 w-full"
-        onClick={() => setOpenSheet({})}
-      >
-        <PlusIcon />
-        Conta fixa
-      </Button>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button
+          variant="secondary"
+          className="flex-1 px-2! whitespace-nowrap"
+          onClick={() => setOpenSheet({})}
+        >
+          <PlusIcon />
+          Conta fixa
+        </Button>
+        <Button
+          variant="secondary"
+          className="flex-1 px-2! whitespace-nowrap"
+          onClick={() => setOpenSheet({ categoryId: "investments" })}
+        >
+          <PlusIcon />
+          Investimento
+        </Button>
+      </div>
       {openSheet && (
         <FixedBillSheet
+          incomes={incomes}
           existingBill={openSheet.bill}
+          initialCategoryId={openSheet.categoryId}
           onClose={() => setOpenSheet(null)}
         />
       )}

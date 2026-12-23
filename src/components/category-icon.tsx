@@ -7,6 +7,7 @@ import {
   CartIcon,
   DotsIcon,
   ForkIcon,
+  GrowthIcon,
   HeartIcon,
   HouseIcon,
   PlayIcon,
@@ -31,6 +32,7 @@ const categoryLooks = {
   streaming: { Icon: PlayIcon, tone: "pink" },
   shopping: { Icon: BagIcon, tone: "amber" },
   education: { Icon: BookIcon, tone: "blue" },
+  investments: { Icon: GrowthIcon, tone: "green" },
   other: { Icon: DotsIcon, tone: "neutral" },
 } as const satisfies Record<
   CategoryId,

@@ -36,9 +36,10 @@ export const ListIcon = (props: IconProps) => (
   </Icon>
 );
 
-export const QuestionIcon = (props: IconProps) => (
+export const CalculatorIcon = (props: IconProps) => (
   <Icon {...props}>
-    <path d="M9 9a3 3 0 1 1 4 2.8c-.6.3-1 .9-1 1.6V14M12 18h.01" />
+    <rect x="4.5" y="2.5" width="15" height="19" rx="3" />
+    <path d="M8.5 7h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01" />
   </Icon>
 );
 
@@ -122,6 +123,12 @@ export const BagIcon = (props: IconProps) => (
 export const BookIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12" />
+  </Icon>
+);
+
+export const GrowthIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="m4 16 5-5 4 4 7-8M15 7h5v5" />
   </Icon>
 );
 

@@ -3,26 +3,31 @@ import { Card } from "@/components/card";
 import { CheckIcon, ForwardIcon } from "@/components/icons";
 import type { Finances } from "@/types/finances";
 
+const listFirstSteps = (finances: Finances) => [
+  {
+    label: "Diga quanto você ganha",
+    href: "/mais",
+    isDone: finances.incomes.length > 0,
+  },
+  {
+    label: "Cadastre as contas fixas",
+    href: "/gastos",
+    isDone: finances.fixedBills.length > 0,
+  },
+  {
+    label: "Diga quanto gasta no dia a dia",
+    href: "/mais",
+    isDone: finances.everydayBudgetInCents > 0 || finances.expenses.length > 0,
+  },
+];
+
+export const hasStarted = (finances: Finances) =>
+  finances.installmentPlans.length > 0 ||
+  listFirstSteps(finances).some(({ isDone }) => isDone);
+
 /** Shown until there is enough to say how much will be left. */
 export function FirstStepsCard({ finances }: { finances: Finances }) {
-  const steps = [
-    {
-      label: "Diga quanto você ganha",
-      href: "/mais",
-      isDone: finances.incomes.length > 0,
-    },
-    {
-      label: "Cadastre as contas fixas",
-      href: "/gastos",
-      isDone: finances.fixedBills.length > 0,
-    },
-    {
-      label: "Diga quanto gasta no dia a dia",
-      href: "/mais",
-      isDone:
-        finances.everydayBudgetInCents > 0 || finances.expenses.length > 0,
-    },
-  ];
+  const steps = listFirstSteps(finances);
   if (steps.every(({ isDone }) => isDone)) return null;
   return (
     <Card>

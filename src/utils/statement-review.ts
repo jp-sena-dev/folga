@@ -188,7 +188,8 @@ const MAX_DESCRIPTION_LENGTH = 80;
 export function addStatementLines(
   finances: Finances,
   lines: StatementLine[],
-  createId: () => string,
+  /** Always the same id for the same item. */
+  getItemId: (itemKey: string) => string,
 ): Finances {
   const expenses: Expense[] = [...finances.expenses];
   let fixedBills = finances.fixedBills;
@@ -225,7 +226,7 @@ export function addStatementLines(
       statementRules = [
         ...statementRules,
         {
-          id: createId(),
+          id: getItemId(`rule|${line.key}`),
           text: line.ruleText,
           categoryId,
           isFixedBill: line.isFixedBill,
@@ -258,7 +259,7 @@ export function addStatementLines(
         : [
             ...fixedBills,
             {
-              id: createId(),
+              id: getItemId(`bill|${line.key}`),
               name: capitalize(line.ruleText.toLowerCase()),
               amountInCents: line.amountInCents,
               dueDay: Number(line.date.slice(8, 10)),
@@ -271,7 +272,7 @@ export function addStatementLines(
           ];
     } else
       expenses.push({
-        id: createId(),
+        id: getItemId(`expense|${line.key}`),
         date: line.date,
         description: line.description.slice(0, MAX_DESCRIPTION_LENGTH),
         amountInCents: line.amountInCents,

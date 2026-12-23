@@ -1,10 +1,9 @@
 const brazilianRealFormatter = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "BRL",
-  trailingZeroDisplay: "stripIfInteger",
 });
 
-/** 800000 → "R$ 8.000"; 120833 → "R$ 1.208,33" */
+/** 120833 → "R$ 1.208,33"; the cents always show: 0 → "R$ 0,00" */
 export const formatCurrency = (amountInCents: number) =>
   brazilianRealFormatter.format(amountInCents / 100);
 
@@ -15,6 +14,17 @@ export const formatAmountForInput = (amountInCents: number) =>
         minimumFractionDigits: 2,
       })
     : "";
+
+const LONGEST_AMOUNT_IN_DIGITS = 11;
+
+/**
+ * Fills the cents first, like bank apps: "1" → "0,01", "123456" → "1.234,56".
+ * Nobody has to type the separators.
+ */
+export const formatTypedAmount = (text: string) =>
+  formatAmountForInput(
+    Number(text.replace(/\D/g, "").slice(0, LONGEST_AMOUNT_IN_DIGITS)),
+  );
 
 /** Accepts "1500", "1.500", "1.500,00", "1500.50" and "R$ 1.500,00". */
 export function parseCurrencyToCents(text: string): number | null {
@@ -27,6 +37,15 @@ export function parseCurrencyToCents(text: string): number | null {
   const [wholePart, fractionPart = ""] = decimalText.split(".");
   return Number(wholePart) * 100 + Number(fractionPart.padEnd(2, "0"));
 }
+
+/** Accepts "10", "12,5", "12.5" and "10%". */
+export function parsePercentage(text: string): number | null {
+  const compactText = text.replace(/[%\s]/g, "").replace(",", ".");
+  return /^\d{1,3}(\.\d{1,2})?$/.test(compactText) ? Number(compactText) : null;
+}
+
+/** 12.5 → "12,5" */
+export const formatDecimal = (value: number) => value.toLocaleString("pt-BR");
 
 const MONTH_NAMES = [
   "janeiro",
@@ -61,19 +80,6 @@ export const formatDayAndMonth = (date: string) =>
 
 export const capitalize = (text: string) =>
   text.charAt(0).toUpperCase() + text.slice(1);
-
-const compactNumberFormatter = new Intl.NumberFormat("pt-BR", {
-  notation: "compact",
-  maximumFractionDigits: 1,
-});
-
-/** 1500000 → "15 mil", 69480 → "695"; for charts, where space is short. */
-export const formatCompactAmount = (amountInCents: number) =>
-  compactNumberFormatter.format(
-    Math.abs(amountInCents) < 100000
-      ? Math.round(amountInCents / 100)
-      : amountInCents / 100,
-  );
 
 /** 0.224 → "22%" */
 export const formatPercentage = (ratio: number) =>

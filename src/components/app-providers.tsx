@@ -3,13 +3,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toast } from "radix-ui";
 import { useState, type ReactNode } from "react";
+import { useSendChangesBeforeLeaving } from "@/hooks/use-save-status";
 import { useApplyTheme } from "@/hooks/use-theme";
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(() => new QueryClient());
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeApplier />
+      <BackgroundTasks />
       <Toast.Provider label="Aviso" swipeDirection="down" duration={8000}>
         {children}
         <Toast.Viewport
@@ -21,7 +22,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
   );
 }
 
-function ThemeApplier() {
+function BackgroundTasks() {
   useApplyTheme();
+  useSendChangesBeforeLeaving();
   return null;
 }

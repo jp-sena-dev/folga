@@ -1,10 +1,15 @@
 // Where each person's finances are kept: one document per person, folga/{uid}.
+import { FirebaseError } from "firebase/app";
 import { doc, getDoc, runTransaction } from "firebase/firestore";
 import { EMPTY_FINANCES, type Finances } from "@/types/finances";
 import { getFirebaseFirestore } from "./firebase-client";
 
 const getFinancesReference = (userId: string) =>
   doc(getFirebaseFirestore(), "folga", userId);
+
+/** Firestore refused: the rules for "folga" are not published. */
+export const isMissingPermissionError = (error: unknown) =>
+  error instanceof FirebaseError && error.code === "permission-denied";
 
 /** Fields added after the document was saved start empty. */
 const fillMissingFields = (data: object | undefined): Finances => ({

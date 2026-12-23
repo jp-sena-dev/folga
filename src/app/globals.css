@@ -23,6 +23,9 @@
   --color-danger-soft: light-dark(#ffe0dc, #3e1512);
   --color-warning: light-dark(#8a5300, #ffb020);
   --color-warning-soft: light-dark(#fff0d4, #3a2a08);
+  --color-chart-bills: light-dark(#3b55d9, #7188f5);
+  --color-chart-installments: light-dark(#d6336c, #f0608f);
+  --color-chart-everyday: light-dark(#7a3fd1, #a47cf0);
   --color-chart-open: light-dark(#b9c5be, #3f6654);
   --color-person-green: light-dark(#00a86b, #2fd08f);
   --color-person-pink: light-dark(#d6336c, #ff7aa6);

@@ -3,13 +3,12 @@
 import { Progress } from "radix-ui";
 import { Button } from "@/components/button";
 import { Card } from "@/components/card";
-import { ErrorMessage } from "@/components/feedback-messages";
 import { Meter } from "@/components/meter";
 import { StatusBadge, type StatusBadgeTone } from "@/components/status-badge";
 import { useChangeFinances } from "@/hooks/use-finances";
-import { setPaidInstallmentCount } from "@/services/finances-service";
 import type { InstallmentPlan } from "@/types/finances";
 import { getMonthOfDate } from "@/utils/dates";
+import { setPaidInstallmentCount } from "@/utils/finances-changes";
 import {
   capitalize,
   formatCurrency,
@@ -66,20 +65,20 @@ export function InstallmentPlanCard({
   todayDate: string;
   onEdit: () => void;
 }) {
-  const setPaidCount = useChangeFinances(setPaidInstallmentCount);
+  const changeFinances = useChangeFinances();
   const { id, name, installmentCount, paidCount } = plan;
   const nextInstallment = getNextInstallment(plan);
   const status = describeStatus(plan, nextInstallment, todayDate);
   const changePaidCount = (newPaidCount: number) =>
-    setPaidCount.mutate({ planId: id, paidCount: newPaidCount });
+    changeFinances(setPaidInstallmentCount(id, newPaidCount));
 
   return (
     <Card>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="font-bold break-words">{name}</h2>
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+        <div className="min-w-0 flex-[1_1_9rem]">
+          <h3 className="text-lg font-bold break-words">{name}</h3>
           <p className="text-sm text-muted">
-            {isFinancing(plan) && "Financiamento, "}
+            {isFinancing(plan) ? "Financiamento em " : "Compra em "}
             {installmentCount}x de{" "}
             {formatCurrency(getInstallmentAmountInCents(plan, 0))}
           </p>
@@ -88,7 +87,15 @@ export function InstallmentPlanCard({
       </div>
       <div className="mt-3 flex flex-wrap justify-between gap-x-3 text-sm">
         <span>
-          Falta <strong>{formatCurrency(getRemainingInCents(plan))}</strong>
+          {nextInstallment ? (
+            <>
+              Falta <strong>{formatCurrency(getRemainingInCents(plan))}</strong>
+            </>
+          ) : (
+            <>
+              Custou <strong>{formatCurrency(plan.totalInCents)}</strong>
+            </>
+          )}
         </span>
         <span className="text-muted">
           {paidCount} de {installmentCount} pagas
@@ -99,15 +106,9 @@ export function InstallmentPlanCard({
       ) : (
         <InstallmentSegments plan={plan} todayDate={todayDate} />
       )}
-      {setPaidCount.isError && (
-        <div className="mt-3">
-          <ErrorMessage>Não deu para salvar. Tente de novo.</ErrorMessage>
-        </div>
-      )}
       {nextInstallment && (
         <Button
           variant="secondary"
-          disabled={setPaidCount.isPending}
           className="mt-4 w-full"
           onClick={() => changePaidCount(paidCount + 1)}
         >
@@ -119,11 +120,7 @@ export function InstallmentPlanCard({
           Editar
         </Button>
         {paidCount > 0 && (
-          <Button
-            variant="text"
-            disabled={setPaidCount.isPending}
-            onClick={() => changePaidCount(paidCount - 1)}
-          >
+          <Button variant="text" onClick={() => changePaidCount(paidCount - 1)}>
             Desmarcar última
           </Button>
         )}

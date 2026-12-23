@@ -8,6 +8,8 @@ export function getTodayDate(): string {
 
 export const getMonthOfDate = (date: string) => date.slice(0, 7);
 
+export const getYearOfMonth = (month: string) => Number(month.slice(0, 4));
+
 const toAbsoluteMonth = (month: string) => {
   const [year, monthNumber] = month.split("-").map(Number);
   return year * 12 + (monthNumber - 1);
@@ -51,4 +53,10 @@ export function isValidDate(date: string): boolean {
     day >= 1 &&
     day <= countDaysInMonth(date.slice(0, 7))
   );
+}
+
+/** 0 for Sunday; how many empty days a calendar shows before the first. */
+export function getFirstWeekday(month: string): number {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return new Date(year, monthNumber - 1, 1).getDay();
 }

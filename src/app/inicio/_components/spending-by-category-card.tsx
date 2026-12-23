@@ -1,27 +1,31 @@
 import { Card } from "@/components/card";
-import type { Finances } from "@/types/finances";
+import type { Expense } from "@/types/finances";
 import { getCategoryLabel } from "@/utils/categories";
 import { formatCurrency, sumAmounts } from "@/utils/formatting";
-import {
-  listExpensesOfMonth,
-  sumExpensesByCategory,
-} from "@/utils/monthly-budget";
+import { sumExpensesByCategory } from "@/utils/monthly-budget";
+import { EmptyCard } from "./empty-card";
 
 export function SpendingByCategoryCard({
-  finances,
-  currentMonth,
+  expenses,
+  periodName,
 }: {
-  finances: Finances;
-  currentMonth: string;
+  expenses: Expense[];
+  /** "dezembro" or "2026". */
+  periodName: string;
 }) {
-  const expenses = listExpensesOfMonth(finances.expenses, currentMonth);
-  if (expenses.length === 0) return null;
+  if (expenses.length === 0)
+    return (
+      <EmptyCard
+        title="Pra onde foi"
+        description={`Nenhum gasto lançado em ${periodName}. Aqui aparece quanto foi para cada categoria.`}
+      />
+    );
   const totals = sumExpensesByCategory(expenses);
   return (
     <Card>
       <h2 className="text-lg font-extrabold tracking-tight">Pra onde foi</h2>
       <p className="text-sm text-muted">
-        {formatCurrency(sumAmounts(expenses))} no dia a dia deste mês.
+        {formatCurrency(sumAmounts(expenses))} no dia a dia em {periodName}.
       </p>
       <ul className="mt-3 space-y-2.5 text-sm">
         {totals.map(({ categoryId, amountInCents }) => (
