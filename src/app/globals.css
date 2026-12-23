@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+/* light-dark() follows the color-scheme set below for the chosen theme. */
+@theme {
+  --color-canvas: light-dark(#ffffff, #04140d);
+  --color-surface: light-dark(#ffffff, #0d281e);
+  --color-soft: light-dark(#f3f6f4, #0a2018);
+  --color-ink: light-dark(#0a0a0a, #eaf5ef);
+  --color-muted: light-dark(#5a6560, #9fb6aa);
+  --color-line: light-dark(#e4eae6, #1d4433);
+  --color-outline: light-dark(#87958d, #6f8d7e);
+  --color-brand: #00a86b;
+  --color-on-brand: #04140d;
+  --color-brand-soft: light-dark(#dcf5ea, #0b3424);
+  --color-brand-ink: light-dark(#00704a, #5fd3a5);
+  --color-blue: light-dark(#3b55d9, #8fa2ff);
+  --color-blue-soft: light-dark(#e3e8ff, #1f2a52);
+  --color-amber: #ffb020;
+  --color-pink: light-dark(#ffd6e0, #3d1f2c);
+  --color-pink-ink: light-dark(#8a1f44, #ffc4d3);
+  --color-danger: light-dark(#c4271c, #ff8a80);
+  --color-danger-fill: #ff5a4e;
+  --color-danger-soft: light-dark(#ffe0dc, #3e1512);
+  --color-warning: light-dark(#8a5300, #ffb020);
+  --color-warning-soft: light-dark(#fff0d4, #3a2a08);
+  --color-chart-open: light-dark(#b9c5be, #3f6654);
+  --color-person-green: light-dark(#00a86b, #2fd08f);
+  --color-person-pink: light-dark(#d6336c, #ff7aa6);
+  --color-person-blue: light-dark(#3b55d9, #8fa2ff);
+  --color-person-orange: light-dark(#b86e00, #ffb020);
+  --color-person-purple: light-dark(#7a3fd1, #b996ff);
+  --color-on-person: light-dark(#ffffff, #04140d);
+}
+
+@theme inline {
+  --font-sans: var(--font-schibsted-grotesk), system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light dark;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
